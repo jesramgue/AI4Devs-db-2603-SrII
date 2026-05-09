@@ -24,6 +24,7 @@ model Candidate {
   educations        Education[]
   workExperiences   WorkExperience[]
   resumes           Resume[]
+  applications      Application[]
 }
 
 model Education {
@@ -33,7 +34,9 @@ model Education {
   startDate     DateTime
   endDate       DateTime?
   candidateId   Int
-  candidate     Candidate @relation(fields: [candidateId], references: [id])
+  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([candidateId])
 }
 
 model WorkExperience {
@@ -44,7 +47,9 @@ model WorkExperience {
   startDate   DateTime
   endDate     DateTime?
   candidateId Int
-  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([candidateId])
 }
 
 model Resume {
@@ -53,5 +58,157 @@ model Resume {
   fileType    String    @db.VarChar(50)
   uploadDate  DateTime
   candidateId Int
-  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([candidateId])
+}
+
+model Company {
+  id                 Int        @id @default(autoincrement())
+  name               String     @unique @db.VarChar(150)
+  companyDescription String?    @db.Text
+  employees          Employee[]
+  positions          Position[]
+}
+
+model EmployeeRole {
+  id          Int        @id @default(autoincrement())
+  code        String     @unique @db.VarChar(50)
+  description String?    @db.VarChar(255)
+  employees   Employee[]
+}
+
+model Employee {
+  id         Int          @id @default(autoincrement())
+  companyId  Int
+  roleId     Int
+  name       String       @db.VarChar(150)
+  email      String       @unique @db.VarChar(255)
+  isActive   Boolean      @default(true)
+  company    Company      @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  role       EmployeeRole @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  interviews Interview[]
+
+  @@index([companyId])
+  @@index([roleId])
+}
+
+model PositionStatus {
+  id          Int        @id @default(autoincrement())
+  code        String     @unique @db.VarChar(50)
+  description String?    @db.VarChar(255)
+  positions   Position[]
+}
+
+model EmploymentType {
+  id          Int        @id @default(autoincrement())
+  code        String     @unique @db.VarChar(50)
+  description String?    @db.VarChar(255)
+  positions   Position[]
+}
+
+model InterviewFlow {
+  id          Int             @id @default(autoincrement())
+  description String          @db.VarChar(255)
+  positions   Position[]
+  steps       InterviewStep[]
+}
+
+model InterviewType {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique @db.VarChar(100)
+  description String?         @db.Text
+  steps       InterviewStep[]
+}
+
+model InterviewStep {
+  id              Int           @id @default(autoincrement())
+  interviewFlowId Int
+  interviewTypeId Int
+  name            String        @db.VarChar(100)
+  orderIndex      Int
+  interviewFlow   InterviewFlow @relation(fields: [interviewFlowId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  interviewType   InterviewType @relation(fields: [interviewTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  interviews      Interview[]
+
+  @@unique([interviewFlowId, orderIndex])
+  @@index([interviewFlowId])
+  @@index([interviewTypeId])
+}
+
+model Position {
+  id                  Int            @id @default(autoincrement())
+  companyId           Int
+  interviewFlowId     Int
+  statusId            Int
+  employmentTypeId    Int
+  title               String         @db.VarChar(150)
+  jobDescription      String?        @db.Text
+  isVisible           Boolean        @default(true)
+  location            String?        @db.VarChar(150)
+  salaryMin           Decimal?       @db.Decimal(12, 2)
+  salaryMax           Decimal?       @db.Decimal(12, 2)
+  applicationDeadline DateTime?      @db.Date
+  contactInfo         String?        @db.VarChar(255)
+  company             Company        @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  interviewFlow       InterviewFlow  @relation(fields: [interviewFlowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  status              PositionStatus @relation(fields: [statusId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employmentType      EmploymentType @relation(fields: [employmentTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  applications        Application[]
+
+  @@index([companyId])
+  @@index([interviewFlowId])
+  @@index([statusId])
+  @@index([employmentTypeId])
+}
+
+model ApplicationStatus {
+  id           Int           @id @default(autoincrement())
+  code         String        @unique @db.VarChar(50)
+  description  String?       @db.VarChar(255)
+  applications Application[]
+}
+
+model Application {
+  id              Int               @id @default(autoincrement())
+  positionId      Int
+  candidateId     Int
+  statusId        Int
+  applicationDate DateTime          @db.Date
+  notes           String?           @db.Text
+  position        Position          @relation(fields: [positionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidate       Candidate         @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  status          ApplicationStatus @relation(fields: [statusId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  interviews      Interview[]
+
+  @@index([positionId])
+  @@index([candidateId])
+  @@index([statusId])
+}
+
+model InterviewResult {
+  id          Int         @id @default(autoincrement())
+  code        String      @unique @db.VarChar(50)
+  description String?     @db.VarChar(255)
+  interviews  Interview[]
+}
+
+model Interview {
+  id              Int             @id @default(autoincrement())
+  applicationId   Int
+  interviewStepId Int
+  employeeId      Int
+  resultId        Int
+  interviewDate   DateTime        @db.Date
+  score           Int?
+  notes           String?         @db.Text
+  application     Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  interviewStep   InterviewStep   @relation(fields: [interviewStepId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee        Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  result          InterviewResult @relation(fields: [resultId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([applicationId])
+  @@index([interviewStepId])
+  @@index([employeeId])
+  @@index([resultId])
 }
